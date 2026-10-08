@@ -2101,7 +2101,8 @@
         "",
         "1. Ouvre Présence'Hand, bouton ⚙ en haut",
         "2. Colle cette invitation dans « Vous avez reçu une invitation ? » :",
-        inv,
+        inv+" ",
+        "",
         "3. Connecte-toi avec ton e-mail (tu reçois un code).",
         "",
         "Invitation valable 7 jours (code "+code+")."
@@ -2109,21 +2110,33 @@
       shareText(text);
     }catch(e){ toast("Invitation impossible : "+shortErr(e)); }
   }
+  // Lecture tolérante : Safari (iPhone/iPad) supprime les retours à la ligne quand on colle
+  // le message dans un champ d'une ligne, ce qui colle la suite du texte au code PH1:…
+  function decodeInvite(b){
+    b=b.replace(/-/g,"+").replace(/_/g,"/");
+    for(let n=b.length; n>=Math.max(8,b.length-12); n--){
+      let t=b.slice(0,n).replace(/=+$/,""); while(t.length%4) t+="=";
+      try{ const o=b64d(t); if(o && typeof o==="object" && o.c && o.u) return o; }catch(_){}
+    }
+    return null;
+  }
   function readInvite(str){
-    const s=String(str||"").trim();
-    const m=s.match(/PH1:([A-Za-z0-9+/=]+)/);
+    const s=String(str||"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
+    const m=s.match(/PH1:\s*([A-Za-z0-9+/=_-]+)/);
     if(m){
-      try{
-        const o=b64d(m[1]);
-        if(o.u) online.url=String(o.u).replace(/\/+$/,"");
+      const o=decodeInvite(m[1]);
+      if(o){
+        online.url=String(o.u).replace(/\/+$/,"");
         if(o.k) online.key=String(o.k);
         if(o.p) online.page=String(o.p);
-        cloud.pendingInvite={ c:String(o.c||""), n:String(o.n||"") };
+        cloud.pendingInvite={ c:String(o.c), n:String(o.n||"") };
         persist(); saveCloud();
         return true;
-      }catch(_){ return false; }
+      }
     }
-    if(/^[0-9A-F]{4}-?[0-9A-F]{4}$/i.test(s)){ cloud.pendingInvite={ c:s.toUpperCase(), n:"" }; saveCloud(); return true; }
+    // repli : le code seul (ABCD-1234), y compris au milieu du message, si le serveur est déjà réglé
+    const c=s.match(/\b([0-9A-F]{4})-?([0-9A-F]{4})\b/i);
+    if(c && serverReady()){ cloud.pendingInvite={ c:(c[1]+"-"+c[2]).toUpperCase(), n:"" }; saveCloud(); return true; }
     return false;
   }
 

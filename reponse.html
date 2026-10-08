@@ -54,6 +54,12 @@
   .tstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
   .tstat { background: var(--panel-2); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
   .tstat b { font-size: 18px; display: block; }
+  .cal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .cal button {
+    background: var(--panel-2); border: 1px solid var(--edge); color: var(--text); border-radius: 10px;
+    padding: 11px 8px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .cal button.main { border-color: var(--accent); }
   .send {
     width: 100%; margin-top: 16px; background: var(--accent); color: #06222b; border: none; border-radius: 12px;
     padding: 15px; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit;
@@ -172,6 +178,72 @@
     }
   }
 
+  /* ---------- Ajout à l'agenda ---------- */
+  const pad2 = n => String(n).padStart(2,"0");
+  function toStamp(dateIso, hhmm){ return dateIso.replace(/-/g,"")+"T"+hhmm.replace(":","")+"00"; }
+  function addMin(dateIso, hhmm, mins){
+    const d=new Date(dateIso+"T"+hhmm+":00"); d.setMinutes(d.getMinutes()+mins);
+    return { date:`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`, time:`${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+  }
+  function calEvent(){
+    const d=conv.data||{}, date=d.date||conv.match_date;
+    const c=d.covoit||{};
+    const viaCovoit = !d.home && c.time && transport!=="direct";
+    const startT = viaCovoit ? c.time : (d.timeMeet || d.timeMatch || "");
+    const title = "🤾 Match"+(d.team?" "+d.team:"")+(d.opponent?" contre "+d.opponent:"");
+    const location = viaCovoit && c.placeAddress ? c.placeAddress : (d.address || "");
+    const lines=[];
+    lines.push((d.home?"Domicile":"Extérieur")+(d.venue?" — "+d.venue:""));
+    if(viaCovoit) lines.push("RDV covoiturage "+c.time+(c.place?" — "+c.place:""));
+    if(d.timeMeet) lines.push("RDV"+(d.home?"":" sur place")+" "+d.timeMeet);
+    if(d.timeMatch) lines.push("Match à "+d.timeMatch);
+    if(d.address) lines.push("Salle : "+d.address);
+    if(d.home) lines.push("Pensez à ramener à boire et/ou un goûter.");
+    lines.push("Convocation : "+location_href());
+    let start=null, end=null;
+    if(startT){
+      start={ date, time:startT };
+      end = d.timeMatch ? addMin(date, d.timeMatch, 90) : addMin(date, startT, 150);
+    }
+    return { title, location, details:lines.join("\n"), date, start, end };
+  }
+  function location_href(){ return location.href.split("#")[0]; }
+  function icsEscape(t){ return String(t).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n"); }
+  function icsFold(line){ const out=[]; while(line.length>70){ out.push(line.slice(0,70)); line=" "+line.slice(70); } out.push(line); return out.join("\r\n"); }
+  function buildIcs(e){
+    const now=new Date(), stamp=now.getUTCFullYear()+pad2(now.getUTCMonth()+1)+pad2(now.getUTCDate())+"T"+pad2(now.getUTCHours())+pad2(now.getUTCMinutes())+"00Z";
+    const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//ATILems//Presence Hand//FR","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
+      "UID:"+cid+"@presence-hand","DTSTAMP:"+stamp];
+    if(e.start){ L.push("DTSTART:"+toStamp(e.start.date,e.start.time)); L.push("DTEND:"+toStamp(e.end.date,e.end.time)); }
+    else { const n=new Date(e.date+"T12:00:00"); n.setDate(n.getDate()+1);
+      L.push("DTSTART;VALUE=DATE:"+e.date.replace(/-/g,"")); L.push("DTEND;VALUE=DATE:"+n.getFullYear()+pad2(n.getMonth()+1)+pad2(n.getDate())); }
+    L.push("SUMMARY:"+icsEscape(e.title));
+    if(e.location) L.push("LOCATION:"+icsEscape(e.location));
+    L.push("DESCRIPTION:"+icsEscape(e.details));
+    L.push("URL:"+location_href());
+    if(e.start){
+      L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEscape(e.title),"TRIGGER:-P1D","END:VALARM");
+      L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEscape(e.title),"TRIGGER:-PT2H","END:VALARM");
+    }
+    L.push("END:VEVENT","END:VCALENDAR");
+    return L.map(icsFold).join("\r\n")+"\r\n";
+  }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  function addIcs(){
+    const ics=buildIcs(calEvent());
+    if(isIOS){ location.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(ics); return; }
+    const url=URL.createObjectURL(new Blob([ics],{ type:"text/calendar;charset=utf-8" }));
+    const a=document.createElement("a"); a.href=url; a.download="match-"+(conv.data.date||conv.match_date)+".ics";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  function googleCalUrl(){
+    const e=calEvent();
+    const dates = e.start ? toStamp(e.start.date,e.start.time)+"/"+toStamp(e.end.date,e.end.time)
+      : (()=>{ const n=new Date(e.date+"T12:00:00"); n.setDate(n.getDate()+1); return e.date.replace(/-/g,"")+"/"+n.getFullYear()+pad2(n.getMonth()+1)+pad2(n.getDate()); })();
+    const q=new URLSearchParams({ action:"TEMPLATE", text:e.title, dates, details:e.details, location:e.location||"", ctz:"Europe/Paris" });
+    return "https://calendar.google.com/calendar/render?"+q.toString();
+  }
+
   function render(){
     const d = conv.data || {};
     const players = d.players || [];
@@ -202,6 +274,10 @@
       <h2>Convocation${d.team ? " · "+esc(d.team) : ""}</h2>
       <div class="title">${d.opponent ? "Contre "+esc(d.opponent) : "Match"}</div>
       ${info}${covoit}${extra}
+      ${past ? "" : `<div class="cal">
+        <button id="calIcs" class="${isIOS?"main":""}">📅 ${isIOS?"Mon agenda":"Autre agenda"}</button>
+        <button id="calGoogle" class="${isIOS?"":"main"}">📅 Google Agenda</button>
+      </div>`}
     </section>`;
 
     if(flash) html += `<div class="msg ${flash.type}">${esc(flash.text)}</div>`;
@@ -268,6 +344,8 @@
   }
 
   function bind(){
+    const ci=$("#calIcs"); if(ci) ci.onclick=addIcs;
+    const cg=$("#calGoogle"); if(cg) cg.onclick=()=>window.open(googleCalUrl(),"_blank","noopener");
     const who=$("#who"); if(!who) return;
     who.onchange = () => {
       selected = who.value; flash=null;
