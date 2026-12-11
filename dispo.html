@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#142230">
+<title>Disponibilités — Présence'Hand</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Ccircle cx='75' cy='75' r='68' fill='%230d5c9c'/%3E%3Cpath d='M30 111 L75 31 L120 111 L96 111 L75 73 L54 111 Z' fill='%23ffffff'/%3E%3Cpath d='M62 111 L75 87 L88 111 Z' fill='%23e8842a'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --court: #E9C46A; --ink: #1D2B3A; --panel: #142230; --panel-2: #1B2E40; --edge: #2C4358;
+    --text: #EAF1F6; --muted: #8FA6B8; --accent: #56CFE1; --yes: #2A9D8F; --no: #E63946; --maybe: #E9C46A;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--ink); color: var(--text);
+    font-family: "Inter","Segoe UI",system-ui,-apple-system,sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--edge); }
+  header svg { width: 28px; height: 28px; }
+  .logo { font-weight: 800; font-size: 18px; letter-spacing: -.5px; }
+  .logo b { color: var(--court); }
+  main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .title { font-size: 22px; font-weight: 800; margin: 2px 0; line-height: 1.2; }
+  .sub { color: var(--muted); font-size: 14px; }
+  label.fl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; margin: 14px 0 6px; }
+  select, input[type=text] { width: 100%; background: var(--panel-2); border: 1px solid var(--edge); color: var(--text);
+    border-radius: 10px; padding: 12px; font-size: 16px; font-family: inherit; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+
+  .quick { display: flex; gap: 8px; margin-top: 12px; }
+  .quick button { flex: 1; background: var(--panel-2); border: 1px solid var(--edge); color: var(--text); border-radius: 10px;
+    padding: 10px 6px; font-size: 13.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
+
+  .match { border-top: 1px solid var(--edge); padding: 14px 0 12px; }
+  .match:first-of-type { border-top: none; }
+  .mhead { display: flex; gap: 12px; align-items: center; }
+  .mdate { width: 56px; flex-shrink: 0; text-align: center; background: var(--panel-2); border: 1px solid var(--edge); border-radius: 10px; padding: 5px 0; line-height: 1.15; }
+  .mdate .w { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .mdate .d { font-size: 18px; font-weight: 800; }
+  .mdate .mo { font-size: 11px; color: var(--muted); }
+  .minfo { flex: 1; min-width: 0; }
+  .minfo .o { font-weight: 700; font-size: 16px; }
+  .minfo .s { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .minfo .c { font-size: 12px; color: var(--yes); margin-top: 3px; font-weight: 600; }
+  .tri { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .tri button { background: var(--panel-2); border: 2px solid var(--edge); color: var(--text); border-radius: 12px;
+    padding: 12px 4px; font-size: 14.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .tri button.yes.on { background: var(--yes); border-color: var(--yes); }
+  .tri button.maybe.on { background: var(--maybe); border-color: var(--maybe); color: #2c2718; }
+  .tri button.no.on { background: var(--no); border-color: var(--no); }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--ink) 70%, transparent); display: flex; justify-content: center; }
+  .send { width: 100%; max-width: 528px; background: var(--accent); color: #06222b; border: none; border-radius: 12px;
+    padding: 15px; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .send:disabled { opacity: .45; cursor: default; }
+  .current { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .msg { border-radius: 12px; padding: 12px 14px; font-size: 15px; font-weight: 600; }
+  .msg.ok { background: rgba(42,157,143,.18); border: 1px solid var(--yes); }
+  .msg.err { background: rgba(230,57,70,.15); border: 1px solid var(--no); }
+  .msg.info { background: var(--panel-2); border: 1px solid var(--edge); color: var(--muted); font-weight: 500; }
+
+  details.sum { border-top: 1px solid var(--edge); padding: 10px 0; }
+  details.sum:first-of-type { border-top: none; }
+  details.sum summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  details.sum summary::-webkit-details-marker { display: none; }
+  details.sum summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+  details.sum[open] summary::before { transform: rotate(90deg); }
+  details.sum summary .n { margin-left: auto; font-weight: 800; color: var(--yes); white-space: nowrap; }
+  details.sum summary .n small { color: var(--maybe); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: var(--panel-2); border: 1px solid var(--edge); border-radius: 999px; padding: 5px 11px; font-size: 13px; }
+  .chip.yes { border-color: var(--yes); }
+  .chip.maybe { border-color: var(--maybe); }
+  .chip.no { border-color: var(--no); opacity: .75; }
+  .lbl { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .empty { color: var(--muted); font-size: 13px; font-style: italic; }
+  .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+  footer { text-align: center; color: var(--muted); font-size: 11px; padding: 18px 16px 100px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 150 150" aria-hidden="true">
+    <circle cx="75" cy="75" r="68" fill="#0d5c9c"/>
+    <path d="M30 111 L75 31 L120 111 L96 111 L75 73 L54 111 Z" fill="#ffffff"/>
+    <path d="M62 111 L75 87 L88 111 Z" fill="#e8842a"/>
+  </svg>
+  <div class="logo">Dispo<b>'Hand</b></div>
+</header>
+
+<main id="app"><div class="loading">Chargement du calendrier…</div></main>
+<div class="bar" id="bar" style="display:none"><button class="send" id="send" disabled>Enregistrer</button></div>
+
+<footer>
+  Présence'Hand · © ATILems<br>
+  Seuls le prénom et l'initiale du nom sont affichés. Les données sont supprimées 30 jours après le dernier match.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ====== CONFIGURATION — même projet que reponse.html ====== */
+  const CONFIG = {
+    SUPABASE_URL: "https://wokmrfllebbxeiidpqjv.supabase.co",
+    SUPABASE_KEY: "sb_publishable_lNbT_4CKY2IwVSta9uo-GA_5bImoHiB"
+  };
+  /* ========================================================== */
+
+  const $ = s => document.querySelector(s);
+  const app = $("#app");
+  const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const did = new URLSearchParams(location.search).get("d") || "";
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const pad = n => String(n).padStart(2,"0");
+  const todayISO = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  const MOIS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+  const WD = ["dim.","lun.","mar.","mer.","jeu.","ven.","sam."];
+  const LBL = { yes:"✅ Dispo", maybe:"🤔 Peut-être", no:"✖ Pas dispo" };
+
+  let conv = null;      // { id, data:{team,players,matches}, last_date, reponses[], commentaires[] }
+  let selected = "";    // id joueur
+  let picks = {};       // { match_id: "yes"|"maybe"|"no" }
+  let comment = "";
+  let dirty = false, sending = false, flash = null;
+
+  async function rpc(fn, body){
+    const headers = { "Content-Type":"application/json", "apikey":CONFIG.SUPABASE_KEY };
+    if(/^eyJ/.test(CONFIG.SUPABASE_KEY)) headers.Authorization = "Bearer "+CONFIG.SUPABASE_KEY;
+    const r = await fetch(CONFIG.SUPABASE_URL.replace(/\/+$/,"")+"/rest/v1/rpc/"+fn, { method:"POST", headers, body:JSON.stringify(body||{}) });
+    const txt = await r.text();
+    if(!r.ok){ let m=txt; try{ m=JSON.parse(txt).message||txt; }catch(_){} throw new Error(m||("Erreur "+r.status)); }
+    return txt ? JSON.parse(txt) : null;
+  }
+
+  // joueurs déjà choisis sur ce téléphone (même mémoire que la page de convocation)
+  function rememberedIds(){ try{ return JSON.parse(localStorage.getItem("ph_my_players")||"[]"); }catch(_){ return []; } }
+  function remember(id){ try{ const a=rememberedIds().filter(x=>x!==id); a.unshift(id); localStorage.setItem("ph_my_players", JSON.stringify(a.slice(0,6))); }catch(_){} }
+
+  const upcoming = () => ((conv.data&&conv.data.matches)||[]).filter(m=>m.date>=todayISO())
+    .sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  const statusOf = (pid, mid) => { const r=(conv.reponses||[]).find(x=>x.player_id===pid && x.match_id===mid); return r ? r.status : ""; };
+  // Règle : sans réponse, le joueur est disponible par défaut
+  const effOf = (pid, mid) => statusOf(pid, mid) || "yes";
+  const pickOf = mid => picks[mid] || "yes";
+  const commentOf = pid => { const c=(conv.commentaires||[]).find(x=>x.player_id===pid); return c ? c.comment : ""; };
+
+  function loadPicks(){
+    picks={}; comment="";
+    if(!selected) return;
+    upcoming().forEach(m=>{ const s=statusOf(selected,m.id); if(s) picks[m.id]=s; });
+    comment=commentOf(selected); dirty=false;
+  }
+  function showError(text){ app.innerHTML=`<div class="msg err">${esc(text)}</div>`; $("#bar").style.display="none"; }
+
+  async function load(){
+    if(!UUID_RE.test(did)){ showError("Lien invalide. Vérifiez que le lien a été copié en entier."); return; }
+    if(/VOTRE/.test(CONFIG.SUPABASE_URL) || /VOTRE|COLLEZ/.test(CONFIG.SUPABASE_KEY)){ showError("Page non configurée : renseignez SUPABASE_URL et SUPABASE_KEY dans dispo.html."); return; }
+    try{
+      conv = await rpc("get_dispos", { p_id: did });
+      if(!conv){ showError("Ce calendrier n'existe plus (saison terminée ou supprimé par le coach)."); return; }
+      if(!selected){
+        const ids=(conv.data.players||[]).map(p=>p.id);
+        selected = rememberedIds().find(id=>ids.includes(id)) || "";
+      }
+      loadPicks(); render();
+    }catch(e){
+      const m=(e&&e.message)||String(e);
+      let hint="";
+      if(/Failed to fetch|NetworkError|Load failed/i.test(m)) hint="Serveur injoignable : vérifiez SUPABASE_URL dans dispo.html (ou votre connexion).";
+      else if(/api key|apikey|JWT|401|Unauthorized|Invalid/i.test(m)) hint="Clé refusée : vérifiez SUPABASE_KEY dans dispo.html (clé publique, jamais « secret »).";
+      else if(/function|does not exist|404|schema cache/i.test(m)) hint="Fonction introuvable : le script supabase-dispo.sql n'a pas été exécuté sur ce projet.";
+      app.innerHTML=`<div class="msg err">Impossible de charger le calendrier. Vérifiez votre connexion puis rechargez la page.</div>
+        <div class="msg info" style="font-size:12px;word-break:break-word">${hint?esc(hint)+"<br>":""}Détail technique : ${esc(m)}</div>`;
+    }
+  }
+
+  function render(){
+    const d=conv.data||{}, players=d.players||[], up=upcoming();
+    let html=`<section class="card">
+      <h2>Disponibilités${d.team?" · "+esc(d.team):""}</h2>
+      <div class="title">Prochains matchs</div>
+      <div class="sub">${up.length?up.length+" match"+(up.length>1?"s":"")+" à venir":"Aucun match à venir pour l'instant."}</div>
+      ${up.length?`<div class="msg info" style="margin-top:12px">✅ Par défaut, vous êtes compté <b style="color:var(--text)">disponible</b> à tous les matchs. Indiquez seulement ceux où vous êtes absent ou pas sûr.</div>`:""}
+    </section>`;
+    if(flash) html+=`<div class="msg ${flash.type}">${esc(flash.text)}</div>`;
+
+    if(up.length){
+      const opts=players.map(p=>{
+        const n=up.filter(m=>effOf(p.id,m.id)!=="yes").length;
+        const mark = n ? " ("+n+" absence"+(n>1?"s":"")+" / incertitude"+(n>1?"s":"")+")" : "";
+        return `<option value="${esc(p.id)}"${p.id===selected?" selected":""}>${esc(p.name)}${mark}</option>`;
+      }).join("");
+      html+=`<section class="card">
+        <h2>Vos réponses</h2>
+        <label class="fl" for="who">Joueur</label>
+        <select id="who"><option value="">— Choisir votre nom —</option>${opts}</select>`;
+      if(selected){
+        html+=`<div class="quick"><button id="allYes">↺ Remettre dispo partout</button></div>`;
+        up.forEach(m=>{
+          const dt=new Date(m.date+"T12:00:00");
+          const n=players.filter(p=>effOf(p.id,m.id)==="yes").length;
+          const s=pickOf(m.id);
+          html+=`<div class="match">
+            <div class="mhead">
+              <div class="mdate"><div class="w">${WD[dt.getDay()]}</div><div class="d">${dt.getDate()}</div><div class="mo">${MOIS[dt.getMonth()]}</div></div>
+              <div class="minfo"><div class="o">${m.opponent?"Contre "+esc(m.opponent):"Match"}</div>
+                <div class="s">${m.home?"🏠 Domicile":"🚌 Extérieur"}${m.time?" · "+esc(m.time):""}</div>
+                <div class="c">${n} joueur${n>1?"s":""} dispo${n>1?"s":""}</div></div>
+            </div>
+            <div class="tri">
+              <button class="yes${s==="yes"?" on":""}" data-m="${esc(m.id)}" data-s="yes">✅ Dispo</button>
+              <button class="maybe${s==="maybe"?" on":""}" data-m="${esc(m.id)}" data-s="maybe">🤔 Peut-être</button>
+              <button class="no${s==="no"?" on":""}" data-m="${esc(m.id)}" data-s="no">✖ Pas dispo</button>
+            </div>
+          </div>`;
+        });
+        html+=`<label class="fl" for="cmt">Commentaire pour le coach (facultatif)</label>
+          <input type="text" id="cmt" maxlength="300" placeholder="Ex. : en vacances du 20 au 27" value="${esc(comment)}">`;
+      }
+      html+=`</section>`;
+    }
+
+    // récapitulatif par match
+    if(up.length){
+      html+=`<section class="card"><h2>Qui est dispo ?</h2>`;
+      up.forEach(m=>{
+        const dt=new Date(m.date+"T12:00:00");
+        const by={ yes:[], maybe:[], no:[], wait:[] };
+        players.forEach(p=>{ const s=statusOf(p.id,m.id); (s ? by[s] : by.wait).push(p); });
+        const chips=(arr,cls)=>arr.length?`<div class="chips">${arr.map(p=>`<span class="chip ${cls}">${esc(p.name)}</span>`).join("")}</div>`:"";
+        html+=`<details class="sum">
+          <summary>${WD[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}${m.opponent?" · "+esc(m.opponent):""}
+            <span class="n">✅ ${by.yes.length+by.wait.length}${by.maybe.length?` <small>+${by.maybe.length} ?</small>`:""}</span></summary>
+          ${(by.yes.length+by.wait.length)?`<div class="lbl">✅ Dispos</div>${chips(by.yes.concat(by.wait),"yes")}`:""}
+          ${by.maybe.length?`<div class="lbl">🤔 Peut-être</div>${chips(by.maybe,"maybe")}`:""}
+          ${by.no.length?`<div class="lbl">✖ Pas dispos</div>${chips(by.no,"no")}`:""}
+          ${by.wait.length?`<div class="lbl">dont ${by.wait.length} dispo${by.wait.length>1?"s":""} par défaut (sans réponse)</div>`:""}
+        </details>`;
+      });
+      html+=`</section>`;
+    }
+
+    app.innerHTML=html;
+    bind();
+    updateBar();
+  }
+
+  function updateBar(){
+    const bar=$("#bar"), btn=$("#send");
+    const show = !!(selected && upcoming().length);
+    bar.style.display = show ? "flex" : "none";
+    if(!show) return;
+    const up=upcoming(), unconfirmed=up.filter(m=>!picks[m.id]).length;
+    const abs=up.filter(m=>pickOf(m.id)!=="yes").length;
+    btn.disabled = sending || (!dirty && !unconfirmed);
+    btn.textContent = sending ? "Envoi…"
+      : dirty ? (abs ? `Enregistrer (${abs} absence${abs>1?"s":""} / incertitude${abs>1?"s":""})` : "Enregistrer : dispo partout")
+      : unconfirmed ? "✅ Confirmer : dispo partout"
+      : "✓ Réponses enregistrées";
+  }
+
+  function bind(){
+    const who=$("#who");
+    if(who) who.onchange=()=>{
+      if(dirty && !confirm("Vos modifications ne sont pas enregistrées. Changer de joueur quand même ?")){ who.value=selected; return; }
+      selected=who.value; flash=null; loadPicks(); render();
+    };
+    document.querySelectorAll(".tri button").forEach(b=>b.onclick=()=>{
+      const m=b.dataset.m, s=b.dataset.s;
+      keepCmt();
+      if(pickOf(m)===s && s!=="yes") picks[m]="yes"; else picks[m]=s;
+      dirty=true; flash=null;
+      // mise à jour sur place (évite de remonter en haut de page)
+      b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on", pickOf(m)===x.dataset.s));
+      updateBar();
+    });
+    const ay=$("#allYes"); if(ay) ay.onclick=()=>{ keepCmt(); upcoming().forEach(m=>picks[m.id]="yes"); dirty=true; render(); };
+    const c=$("#cmt"); if(c) c.oninput=()=>{ comment=c.value; dirty=true; updateBar(); };
+  }
+  function keepCmt(){ const c=$("#cmt"); if(c) comment=c.value; }
+
+  $("#send").onclick=async()=>{
+    if(!selected || sending) return;
+    keepCmt();
+    const payload=upcoming().map(m=>({ m:m.id, s:pickOf(m.id) }));
+    sending=true; updateBar();
+    try{
+      await rpc("repondre_dispos",{ p_id:did, p_player:selected, p_reponses:payload, p_comment:comment });
+      remember(selected);
+      const p=(conv.data.players||[]).find(x=>x.id===selected);
+      const y=payload.filter(x=>x.s==="yes").length, a=payload.length-y;
+      flash={ type:"ok", text:`Merci ! C'est noté pour ${p?p.name:"le joueur"} : dispo ${y===payload.length?"à tous les matchs":"à "+y+" match"+(y>1?"s":"")+", "+a+" absence"+(a>1?"s":"")+" ou incertitude"+(a>1?"s":"")}. Modifiable à tout moment avec le même lien.` };
+      sending=false; dirty=false;
+      conv = await rpc("get_dispos",{ p_id:did }) || conv;
+      loadPicks(); render();
+      window.scrollTo({ top:0, behavior:"smooth" });
+    }catch(e){
+      sending=false;
+      flash={ type:"err", text:"L'envoi a échoué. Vérifiez votre connexion et réessayez." };
+      render(); window.scrollTo({ top:0, behavior:"smooth" });
+    }
+  };
+  window.addEventListener("beforeunload", e=>{ if(dirty){ e.preventDefault(); e.returnValue=""; } });
+
+  load();
+})();
+</script>
+</body>
+</html>
