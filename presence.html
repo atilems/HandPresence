@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Présence'Hand — Présences et disponibilités</title>
+<title>Gest'Team — Présences et disponibilités</title>
 <meta name="theme-color" content="#142230">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Présence'Hand">
+<meta name="apple-mobile-web-app-title" content="Gest'Team">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Ccircle cx='75' cy='75' r='68' fill='%230d5c9c'/%3E%3Cpath d='M30 111 L75 31 L120 111 L96 111 L75 73 L54 111 Z' fill='%23ffffff'/%3E%3Cpath d='M62 111 L75 87 L88 111 Z' fill='%23e8842a'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Ccircle cx='75' cy='75' r='68' fill='%230d5c9c'/%3E%3Cpath d='M30 111 L75 31 L120 111 L96 111 L75 73 L54 111 Z' fill='%23ffffff'/%3E%3Cpath d='M62 111 L75 87 L88 111 Z' fill='%23e8842a'/%3E%3C/svg%3E">
 <style>
@@ -412,6 +412,8 @@
   .stat-table .rate-good { color: var(--present); }
   .stat-table .rate-mid { color: var(--late); }
   .stat-table .rate-bad { color: var(--absent); }
+  .stat-table tr.team-row td { background: var(--edge); font-weight: 800; padding-top: 10px; }
+  .stat-table tr.team-row td small { font-weight: 600; color: var(--muted); margin-left: 6px; }
 
   /* cartes de choix de rapport */
   .report-cards { display: flex; flex-direction: column; gap: 10px; }
@@ -618,7 +620,7 @@
     <path d="M30 111 L75 31 L120 111 L96 111 L75 73 L54 111 Z" fill="#ffffff"/>
     <path d="M62 111 L75 87 L88 111 Z" fill="#e8842a"/>
   </svg>
-  <div class="logo">Présence<b>'Hand</b><span>présences & disponibilités</span></div>
+  <div class="logo">Gest<b>'Team</b><span>présences & disponibilités</span></div>
   <div class="spacer"></div>
   <button class="hbtn" id="onlineBtn" title="Réglages en ligne : serveur, compte, espace partagé, sauvegardes">⚙<span class="sync-dot off" id="syncDot"></span></button>
   <button class="hbtn" id="statsBtn" title="Bilan de présence">📊<span class="lbl"> Bilan</span></button>
@@ -692,7 +694,7 @@
         <button class="io-btn" id="saveRoster" title="Sauvegarder dans ce téléphone">💾 Sauver</button>
         <button class="io-btn" id="loadRoster" title="Recharger la sauvegarde du téléphone">↺ Charger</button>
         <button class="io-btn" id="exportRoster" title="Exporter / partager en fichier">⤓ Fichier</button>
-        <button class="io-btn" id="importRoster" title="Importer un fichier Présence'Hand ou Dispo'Hand">⤒ Importer</button>
+        <button class="io-btn" id="importRoster" title="Importer un fichier Gest'Team (ou ancien Gest'Hand, Présence'Hand, Dispo'Hand)">⤒ Importer</button>
       </div>
       <input type="file" id="rosterFile" accept="application/json,.json" style="display:none">
     </div>
@@ -713,7 +715,7 @@
   <section class="stage">
     <div class="mode-tabs">
       <button class="mode-tab" id="tabTraining">🏃 Entraînements</button>
-      <button class="mode-tab" id="tabMatch">🤾 Matchs</button>
+      <button class="mode-tab" id="tabMatch">🏆 Matchs</button>
       <button class="mode-tab" id="tabDispo">📅 Disponibilités</button>
     </div>
 
@@ -893,7 +895,7 @@
       </div>
       <div class="form-field">
         <label for="olPage">Page de réponse aux convocations (reponse.html)</label>
-        <input type="url" id="olPage" placeholder="https://votre-compte.github.io/presence-hand/reponse.html" autocomplete="off" spellcheck="false">
+        <input type="url" id="olPage" placeholder="https://votre-compte.github.io/gest-team/reponse.html" autocomplete="off" spellcheck="false">
       </div>
       <div class="form-field">
         <label for="olDispo">Page des disponibilités (dispo.html)</label>
@@ -1765,7 +1767,7 @@
       try{
         const ready=await capReady(4000);
         const P=(cap&&cap.Plugins)||{};
-        if(ready && P.Share){ await P.Share.share({ title:title||"Présence'Hand", text, dialogTitle:"Envoyer" }); return; }
+        if(ready && P.Share){ await P.Share.share({ title:title||"Gest'Team", text, dialogTitle:"Envoyer" }); return; }
       }catch(err){ const m=(err&&err.message)||String(err||""); if(/cancel/i.test(m)) return; }
     }
     try{ if(navigator.share){ await navigator.share({ text }); return; } }catch(e){ if(/abort/i.test(String(e))) return; }
@@ -2234,6 +2236,28 @@
   };
 
   /* ---------- BILAN ---------- */
+  // Matchs regroupés par équipe : [{ name, events, players }]
+  // players = joueurs de l'équipe + joueurs d'autres équipes pointés sur ces matchs
+  function teamGroups(c, arr){
+    const groups=[];
+    c.teams.forEach(t=>{
+      const ev=arr.filter(s=>s.teamId===t.id);
+      if(ev.length) groups.push({ id:t.id, name:t.name, events:ev });
+    });
+    const known=new Set(c.teams.map(t=>t.id));
+    const rest=arr.filter(s=>!s.teamId || !known.has(s.teamId));
+    if(rest.length) groups.push({ id:null, name:"Sans équipe", events:rest });
+    groups.forEach(g=>{
+      const base = g.id ? playersOfTeam(c,g.id) : c.players.slice();
+      const ids=new Set(base.map(p=>p.id));
+      g.players = base.concat(c.players.filter(p=>!ids.has(p.id) && g.events.some(s=>s.marks[p.id])));
+    });
+    return groups;
+  }
+  function byTeam(c){ return evMode()==="match" && c && c.teams.length>1; }
+  function playedCount(ev){ const td=todayISO(); return ev.filter(s=>s.date<=td).length; }
+  function nMatch(n){ return n+" match"+(n>1?"s":""); }
+
   function openStats(){
     const order=cfg().order, c=cat();
     $("#statsTitle").textContent = "📊 Bilan — "+c.name+" · "+cfg().label;
@@ -2241,15 +2265,34 @@
     const body=$("#statsBody"); body.innerHTML="";
     const arr=sessions();
     if(!arr.length){ body.innerHTML=`<tr><td colspan="${order.length+2}" style="color:var(--muted);font-style:italic;text-align:center;padding:18px">Aucun ${cfg().one} enregistré.</td></tr>`; }
-    else c.players.forEach(p=>{
-      const counts={}; order.forEach(k=>counts[k]=0); let tot=0, attend=0;
-      arr.forEach(s=>{ const st=s.marks[p.id]; if(st && counts[st]!==undefined){ counts[st]++; tot++; if(cfg().rateNum.includes(st)) attend++; } });
-      const rate = tot ? Math.round(attend/tot*100) : null;
-      const rcls = rate===null?"":(rate>=80?"rate-good":rate>=50?"rate-mid":"rate-bad");
-      const tr=document.createElement("tr");
-      tr.innerHTML=`<td>${esc(p.name)}</td>`+order.map(k=>`<td class="n">${counts[k]}</td>`).join('')+`<td class="n ${rcls}">${rate===null?"—":rate+"%"}</td>`;
-      body.appendChild(tr);
-    });
+    else {
+      const statRow=(p, list)=>{
+        const counts={}; order.forEach(k=>counts[k]=0); let tot=0, attend=0;
+        list.forEach(s=>{ const st=s.marks[p.id]; if(st && counts[st]!==undefined){ counts[st]++; tot++; if(cfg().rateNum.includes(st)) attend++; } });
+        const rate = tot ? Math.round(attend/tot*100) : null;
+        const rcls = rate===null?"":(rate>=80?"rate-good":rate>=50?"rate-mid":"rate-bad");
+        const tr=document.createElement("tr");
+        tr.innerHTML=`<td>${esc(p.name)}</td>`+order.map(k=>`<td class="n">${counts[k]}</td>`).join('')+`<td class="n ${rcls}">${rate===null?"—":rate+"%"}</td>`;
+        body.appendChild(tr);
+      };
+      if(byTeam(c)){
+        teamGroups(c, arr).forEach(g=>{
+          const played=playedCount(g.events), planned=g.events.length-played;
+          const tr=document.createElement("tr"); tr.className="team-row";
+          tr.innerHTML=`<td colspan="${order.length+2}">${esc(g.name)}<small>${nMatch(played)} joué${played>1?"s":""}${planned?" · "+planned+" à venir":""}</small></td>`;
+          body.appendChild(tr);
+          g.players.forEach(p=>statRow(p, g.events));
+        });
+      } else {
+        if(evMode()==="match"){
+          const played=playedCount(arr), planned=arr.length-played;
+          const tr=document.createElement("tr"); tr.className="team-row";
+          tr.innerHTML=`<td colspan="${order.length+2}">${esc(c.name)}<small>${nMatch(played)} joué${played>1?"s":""}${planned?" · "+planned+" à venir":""}</small></td>`;
+          body.appendChild(tr);
+        }
+        c.players.forEach(p=>statRow(p, arr));
+      }
+    }
     $("#statsBackdrop").classList.add("show");
   }
   $("#statsBtn").onclick=openStats;
@@ -2413,6 +2456,19 @@
     synth.push([cfg().rateLabel+" (taux)", rate+" %"]);
     autoTable(doc, y, ["Indicateur","Valeur"], synth, [W*0.55, W-2*M-W*0.55]);
     y=doc.lastAutoY+26;
+    if(byTeam(c)){
+      if(y > doc.internal.pageSize.getHeight()-160){ doc.addPage(); y=M; }
+      doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...INK);
+      doc.text("Matchs par équipe", M, y); y+=8;
+      const trows=teamGroups(c, arr).filter(g=>g.events.some(s=>s.marks[player.id]) || g.players.some(p=>p.id===player.id)).map(g=>{
+        const n=k=>g.events.filter(s=>s.marks[player.id]===k).length;
+        return [g.name, String(n("present")+n("late")), String(n("called")), String(n("absent")), String(playedCount(g.events))];
+      });
+      if(!trows.length) trows.push(["Aucune équipe","","","",""]);
+      const cw=(W-2*M-W*0.34)/4;
+      autoTable(doc, y, ["Équipe","Joués","Convoqué","Absent","Matchs équipe"], trows, [W*0.34, cw, cw, cw, cw]);
+      y=doc.lastAutoY+26;
+    }
     if(y > doc.internal.pageSize.getHeight()-160){ doc.addPage(); y=M; }
     doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...INK);
     doc.text("Historique — "+cfg().label, M, y); y+=8;
@@ -2431,8 +2487,16 @@
     if(!hasPdfLib()) return;
     const doc=new window.jspdf.jsPDF({unit:"pt", format:"a4", orientation:"landscape"});
     const M=40, W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
-    let y=pdfHeader(doc, cfg().pdfMatrixTitle, `${c.name} · ${players.length} joueurs · ${arr.length} ${cfg().label.toLowerCase()}`);
-    const sorted=arr.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const groups = byTeam(c) ? teamGroups(c, arr) : [{ name:null, events:arr, players }];
+    groups.forEach((g,gi)=>{
+    if(gi>0) doc.addPage();
+    const title = g.name ? cfg().pdfMatrixTitle+" — "+g.name : cfg().pdfMatrixTitle;
+    const sub = g.name
+      ? `${c.name} · ${g.name} · ${g.players.length} joueurs · ${nMatch(g.events.length)} (${playedCount(g.events)} joué${playedCount(g.events)>1?"s":""})`
+      : `${c.name} · ${players.length} joueurs · ${arr.length} ${cfg().label.toLowerCase()}`;
+    let y=pdfHeader(doc, title, sub);
+    const players2=g.players;
+    const sorted=g.events.slice().sort((a,b)=>a.date.localeCompare(b.date));
     const ABBR={present:"P", late:"R", excused:"E", absent:"A", called:"C"};
     const ATCOL={present:[42,157,143], late:[233,196,106], excused:[244,162,97], absent:[230,57,70], called:[86,207,225]};
     const order=cfg().order;
@@ -2450,7 +2514,7 @@
     y=drawHeader(y);
     doc.setFont("helvetica","normal");
     const dark=new Set(["late","excused","called"]);
-    players.forEach((p,ri)=>{
+    players2.forEach((p,ri)=>{
       if(y+rowH > H-40){ doc.addPage(); y=M; y=drawHeader(y); doc.setFont("helvetica","normal"); }
       if(ri%2===0){ doc.setFillColor(238,242,246); doc.rect(M,y,W-2*M,rowH,"F"); }
       doc.setTextColor(...INK); doc.setFontSize(8.5);
@@ -2482,6 +2546,7 @@
       doc.setFillColor(...(ATCOL[code]||[150,150,150])); doc.rect(lx,y-8,10,10,"F");
       doc.setTextColor(...INK); doc.text(`${ABBR[code]} = ${ALL_STATUSES[code].short}`, lx+14, y);
       lx+=112;
+    });
     });
     pdfFooter(doc);
     pdfSave(doc, `tableau-${cfg().pdfPrefix}-${c.name.replace(/[^a-z0-9]+/gi,"-").toLowerCase()}`);
@@ -2516,7 +2581,7 @@
     $("#repSessionT").textContent = evMode()==="match" ? "Feuille du match" : "Feuille de l'entraînement";
     $("#repSessionD").textContent = evMode()==="match" ? "La convocation du match sélectionné (infos + détail)." : "L'appel de l'entraînement sélectionné (synthèse + détail).";
     $("#repPlayerD").textContent = "L'historique d'un joueur sur tous les "+lbl+" de la catégorie.";
-    $("#repMatrixD").textContent = "Tous les joueurs × tous les "+lbl+" de la catégorie, en un tableau.";
+    $("#repMatrixD").textContent = byTeam(cat()) ? "Tous les joueurs × tous les matchs, une page par équipe." : "Tous les joueurs × tous les "+lbl+" de la catégorie, en un tableau.";
     $("#pdfBackdrop").classList.add("show");
   }
   function closePdfModal(){ $("#pdfBackdrop").classList.remove("show"); }
@@ -3116,8 +3181,8 @@
       const code=await rpc("creer_invitation",{ p_espace:cloud.espace.id, p_role:"coach" });
       const inv="PH1:"+b64e({ u:online.url, k:online.key, p:online.page, dp:online.dispoPage||"", c:code, n:cloud.espace.name });
       shareText([
-        "🤾 Rejoins l'espace « "+cloud.espace.name+" » sur Présence'Hand", "",
-        "1. Ouvre Présence'Hand, bouton ⚙ en haut",
+        "🏆 Rejoins l'espace « "+cloud.espace.name+" » sur Gest'Team", "",
+        "1. Ouvre Gest'Team, bouton ⚙ en haut",
         "2. Colle cette invitation dans « Vous avez reçu une invitation ? » :",
         inv+" ", "",
         "3. Connecte-toi avec ton e-mail (tu reçois un code).", "",
@@ -3404,7 +3469,7 @@
   };
   $("#exportRoster").onclick=async()=>{
     const json=JSON.stringify(currentData(),null,2);
-    const fname=`presence-hand_${todayISO()}.json`;
+    const fname=`gest-team_${todayISO()}.json`;
     const cap=window.Capacitor;
     const isNative=!!(cap && (cap.isNativePlatform?cap.isNativePlatform():cap.isNative));
     if(isNative){
@@ -3414,7 +3479,7 @@
         if(ready && P.Filesystem && P.Share){
           const res=await P.Filesystem.writeFile({ path:fname, data:btoa(unescape(encodeURIComponent(json))), directory:"CACHE" });
           const uri=res&&res.uri?res.uri:null;
-          try{ await P.Share.share({ title:"Sauvegarde Présence'Hand", text:fname, files:uri?[uri]:undefined, url:uri||undefined, dialogTitle:"Enregistrer / partager la sauvegarde" }); }
+          try{ await P.Share.share({ title:"Sauvegarde Gest'Team", text:fname, files:uri?[uri]:undefined, url:uri||undefined, dialogTitle:"Enregistrer / partager la sauvegarde" }); }
           catch(err){ const m=(err&&err.message)||String(err||""); if(!/cancel/i.test(m)) toast("Partage annulé"); }
           return;
         }
@@ -3470,3 +3535,5 @@
   setTimeout(offerDispoImport, 600);
 })();
 </script>
+</body>
+</html>

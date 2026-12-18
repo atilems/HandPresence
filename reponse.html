@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#142230">
-<title>Convocation — Présence'Hand</title>
+<title>Convocation — Gest'Team</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Ccircle cx='75' cy='75' r='68' fill='%230d5c9c'/%3E%3Cpath d='M30 111 L75 31 L120 111 L96 111 L75 73 L54 111 Z' fill='%23ffffff'/%3E%3Cpath d='M62 111 L75 87 L88 111 Z' fill='%23e8842a'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -94,7 +94,7 @@
 <main id="app"><div class="loading">Chargement de la convocation…</div></main>
 
 <footer>
-  Présence'Hand · © ATILems<br>
+  Gest'Team · © ATILems<br>
   Seuls le prénom et l'initiale du nom sont affichés. Les données sont supprimées 7 jours après le match.
 </footer>
 
@@ -190,7 +190,7 @@
     const c=d.covoit||{};
     const viaCovoit = !d.home && c.time && transport!=="direct";
     const startT = viaCovoit ? c.time : (d.timeMeet || d.timeMatch || "");
-    const title = "🤾 Match"+(d.team?" "+d.team:"")+(d.opponent?" contre "+d.opponent:"");
+    const title = "🏆 Match"+(d.team?" "+d.team:"")+(d.opponent?" contre "+d.opponent:"");
     const location = viaCovoit && c.placeAddress ? c.placeAddress : (d.home ? (d.venue || "") : (d.address || ""));
     const lines=[];
     lines.push((d.home?"Domicile":"Extérieur")+(d.venue?" — "+d.venue:""));
@@ -217,7 +217,7 @@
   function icsFold(line){ const out=[]; while(line.length>70){ out.push(line.slice(0,70)); line=" "+line.slice(70); } out.push(line); return out.join("\r\n"); }
   function buildIcs(e){
     const now=new Date(), stamp=now.getUTCFullYear()+pad2(now.getUTCMonth()+1)+pad2(now.getUTCDate())+"T"+pad2(now.getUTCHours())+pad2(now.getUTCMinutes())+"00Z";
-    const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//ATILems//Presence Hand//FR","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
+    const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//ATILems//Gest Team//FR","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
       "UID:"+cid+"@presence-hand","DTSTAMP:"+stamp];
     if(e.start){ L.push("DTSTART:"+toStamp(e.start.date,e.start.time)); L.push("DTEND:"+toStamp(e.end.date,e.end.time)); }
     else { const n=new Date(e.date+"T12:00:00"); n.setDate(n.getDate()+1);
@@ -262,7 +262,7 @@
     info += `<div class="k">📍</div><div>${d.home ? "Domicile" : "Extérieur"}${d.venue ? " — "+esc(d.venue) : ""}`
          + (d.address && !d.home ? `<br><a href="${esc(mapLink(d.address))}" target="_blank" rel="noopener">${esc(d.address)}</a>` : "") + `</div>`;
     if(d.timeMeet)  info += `<div class="k">⏰</div><div>RDV <span class="strong">${esc(d.timeMeet)}</span>${d.home?"":" (sur place)"}</div>`;
-    if(d.timeMatch) info += `<div class="k">🤾</div><div>Match à ${esc(d.timeMatch)}</div>`;
+    if(d.timeMatch) info += `<div class="k">🏆</div><div>Match à ${esc(d.timeMatch)}</div>`;
     info += `</div>`;
     let covoit = "";
     if(!d.home && d.covoit){
