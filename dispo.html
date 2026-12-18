@@ -143,6 +143,17 @@
 
   const upcoming = () => ((conv.data&&conv.data.matches)||[]).filter(m=>m.date>=todayISO())
     .sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  // v2 : catégorie à plusieurs équipes — chaque joueur ne voit que les matchs de ses équipes
+  const multi = () => ((conv.data&&conv.data.teams)||[]).length > 1;
+  const playerOf = pid => ((conv.data&&conv.data.players)||[]).find(p=>p.id===pid) || null;
+  function concerns(p, m){
+    if(!multi() || !m.teamId || !p) return true;
+    const t=Array.isArray(p.teams)?p.teams:[];
+    return !t.length || t.includes(m.teamId);     // joueur sans équipe : il voit tout
+  }
+  const myMatches = pid => upcoming().filter(m=>concerns(playerOf(pid), m));
+  const eligibleOf = m => ((conv.data&&conv.data.players)||[]).filter(p=>!multi() || !m.teamId || (Array.isArray(p.teams) && p.teams.includes(m.teamId)));
+  const teamTag = m => multi() && m.team ? m.team : "";
   const statusOf = (pid, mid) => { const r=(conv.reponses||[]).find(x=>x.player_id===pid && x.match_id===mid); return r ? r.status : ""; };
   // Règle : sans réponse, le joueur est disponible par défaut
   const effOf = (pid, mid) => statusOf(pid, mid) || "yes";
@@ -152,7 +163,7 @@
   function loadPicks(){
     picks={}; comment="";
     if(!selected) return;
-    upcoming().forEach(m=>{ const s=statusOf(selected,m.id); if(s) picks[m.id]=s; });
+    myMatches(selected).forEach(m=>{ const s=statusOf(selected,m.id); if(s) picks[m.id]=s; });
     comment=commentOf(selected); dirty=false;
   }
   function showError(text){ app.innerHTML=`<div class="msg err">${esc(text)}</div>`; $("#bar").style.display="none"; }
@@ -191,7 +202,7 @@
 
     if(up.length){
       const opts=players.map(p=>{
-        const n=up.filter(m=>effOf(p.id,m.id)!=="yes").length;
+        const n=up.filter(m=>concerns(p,m) && effOf(p.id,m.id)!=="yes").length;
         const mark = n ? " ("+n+" absence"+(n>1?"s":"")+" / incertitude"+(n>1?"s":"")+")" : "";
         return `<option value="${esc(p.id)}"${p.id===selected?" selected":""}>${esc(p.name)}${mark}</option>`;
       }).join("");
@@ -201,15 +212,17 @@
         <select id="who"><option value="">— Choisir votre nom —</option>${opts}</select>`;
       if(selected){
         html+=`<div class="quick"><button id="allYes">↺ Remettre dispo partout</button></div>`;
-        up.forEach(m=>{
+        const mine=myMatches(selected);
+        if(!mine.length) html+=`<div class="msg info" style="margin-top:12px">Aucun match à venir pour l'équipe de ce joueur.</div>`;
+        mine.forEach(m=>{
           const dt=new Date(m.date+"T12:00:00");
-          const n=players.filter(p=>effOf(p.id,m.id)==="yes").length;
+          const n=eligibleOf(m).filter(p=>effOf(p.id,m.id)==="yes").length;
           const s=pickOf(m.id);
           html+=`<div class="match">
             <div class="mhead">
               <div class="mdate"><div class="w">${WD[dt.getDay()]}</div><div class="d">${dt.getDate()}</div><div class="mo">${MOIS[dt.getMonth()]}</div></div>
               <div class="minfo"><div class="o">${m.opponent?"Contre "+esc(m.opponent):"Match"}</div>
-                <div class="s">${m.home?"🏠 Domicile":"🚌 Extérieur"}${m.time?" · "+esc(m.time):""}</div>
+                <div class="s">${teamTag(m)?`<b style="color:var(--accent)">${esc(teamTag(m))}</b> · `:""}${m.home?"🏠 Domicile":"🚌 Extérieur"}${m.time?" · "+esc(m.time):""}</div>
                 <div class="c">${n} joueur${n>1?"s":""} dispo${n>1?"s":""}</div></div>
             </div>
             <div class="tri">
@@ -231,10 +244,10 @@
       up.forEach(m=>{
         const dt=new Date(m.date+"T12:00:00");
         const by={ yes:[], maybe:[], no:[], wait:[] };
-        players.forEach(p=>{ const s=statusOf(p.id,m.id); (s ? by[s] : by.wait).push(p); });
+        eligibleOf(m).forEach(p=>{ const s=statusOf(p.id,m.id); (s ? by[s] : by.wait).push(p); });
         const chips=(arr,cls)=>arr.length?`<div class="chips">${arr.map(p=>`<span class="chip ${cls}">${esc(p.name)}</span>`).join("")}</div>`:"";
         html+=`<details class="sum">
-          <summary>${WD[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}${m.opponent?" · "+esc(m.opponent):""}
+          <summary>${WD[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}${teamTag(m)?" · "+esc(teamTag(m)):""}${m.opponent?" · "+esc(m.opponent):""}
             <span class="n">✅ ${by.yes.length+by.wait.length}${by.maybe.length?` <small>+${by.maybe.length} ?</small>`:""}</span></summary>
           ${(by.yes.length+by.wait.length)?`<div class="lbl">✅ Dispos</div>${chips(by.yes.concat(by.wait),"yes")}`:""}
           ${by.maybe.length?`<div class="lbl">🤔 Peut-être</div>${chips(by.maybe,"maybe")}`:""}
@@ -252,10 +265,10 @@
 
   function updateBar(){
     const bar=$("#bar"), btn=$("#send");
-    const show = !!(selected && upcoming().length);
+    const show = !!(selected && myMatches(selected).length);
     bar.style.display = show ? "flex" : "none";
     if(!show) return;
-    const up=upcoming(), unconfirmed=up.filter(m=>!picks[m.id]).length;
+    const up=myMatches(selected), unconfirmed=up.filter(m=>!picks[m.id]).length;
     const abs=up.filter(m=>pickOf(m.id)!=="yes").length;
     btn.disabled = sending || (!dirty && !unconfirmed);
     btn.textContent = sending ? "Envoi…"
@@ -279,7 +292,7 @@
       b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on", pickOf(m)===x.dataset.s));
       updateBar();
     });
-    const ay=$("#allYes"); if(ay) ay.onclick=()=>{ keepCmt(); upcoming().forEach(m=>picks[m.id]="yes"); dirty=true; render(); };
+    const ay=$("#allYes"); if(ay) ay.onclick=()=>{ keepCmt(); myMatches(selected).forEach(m=>picks[m.id]="yes"); dirty=true; render(); };
     const c=$("#cmt"); if(c) c.oninput=()=>{ comment=c.value; dirty=true; updateBar(); };
   }
   function keepCmt(){ const c=$("#cmt"); if(c) comment=c.value; }
@@ -287,7 +300,7 @@
   $("#send").onclick=async()=>{
     if(!selected || sending) return;
     keepCmt();
-    const payload=upcoming().map(m=>({ m:m.id, s:pickOf(m.id) }));
+    const payload=myMatches(selected).map(m=>({ m:m.id, s:pickOf(m.id) }));
     sending=true; updateBar();
     try{
       await rpc("repondre_dispos",{ p_id:did, p_player:selected, p_reponses:payload, p_comment:comment });
