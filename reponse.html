@@ -191,14 +191,14 @@
     const viaCovoit = !d.home && c.time && transport!=="direct";
     const startT = viaCovoit ? c.time : (d.timeMeet || d.timeMatch || "");
     const title = "🤾 Match"+(d.team?" "+d.team:"")+(d.opponent?" contre "+d.opponent:"");
-    const location = viaCovoit && c.placeAddress ? c.placeAddress : (d.address || "");
+    const location = viaCovoit && c.placeAddress ? c.placeAddress : (d.home ? (d.venue || "") : (d.address || ""));
     const lines=[];
     lines.push((d.home?"Domicile":"Extérieur")+(d.venue?" — "+d.venue:""));
     if(viaCovoit) lines.push("RDV covoiturage "+c.time+(c.place?" — "+c.place:""));
     if(d.timeMeet) lines.push("RDV"+(d.home?"":" sur place")+" "+d.timeMeet);
     if(d.timeMatch) lines.push("Match à "+d.timeMatch);
     if(d.address) lines.push("Salle : "+d.address);
-    if(d.home) lines.push("Pensez à ramener à boire et/ou un goûter.");
+    const note=noteOf(d); if(note) lines.push(note);
     lines.push("Convocation : "+location_href());
     let start=null, end=null;
     if(startT){
@@ -206,6 +206,11 @@
       end = d.timeMatch ? addMin(date, d.timeMatch, 90) : addMin(date, startT, 150);
     }
     return { title, location, details:lines.join("\n"), date, start, end };
+  }
+  // note de fin réglée dans l'appli du coach (homeNote / awayNote) ; ancienne convocation : texte d'origine
+  function noteOf(d){
+    if(d.home) return d.homeNote!==undefined ? d.homeNote : "Pensez à ramener à boire et/ou un goûter.";
+    return d.awayNote || "";
   }
   function location_href(){ return location.href.split("#")[0]; }
   function icsEscape(t){ return String(t).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n"); }
@@ -255,7 +260,7 @@
     let info = `<div class="info">`;
     info += `<div class="k">📅</div><div>${esc(longDate(d.date||conv.match_date))}</div>`;
     info += `<div class="k">📍</div><div>${d.home ? "Domicile" : "Extérieur"}${d.venue ? " — "+esc(d.venue) : ""}`
-         + (d.address ? `<br><a href="${esc(mapLink(d.address))}" target="_blank" rel="noopener">${esc(d.address)}</a>` : "") + `</div>`;
+         + (d.address && !d.home ? `<br><a href="${esc(mapLink(d.address))}" target="_blank" rel="noopener">${esc(d.address)}</a>` : "") + `</div>`;
     if(d.timeMeet)  info += `<div class="k">⏰</div><div>RDV <span class="strong">${esc(d.timeMeet)}</span>${d.home?"":" (sur place)"}</div>`;
     if(d.timeMatch) info += `<div class="k">🤾</div><div>Match à ${esc(d.timeMatch)}</div>`;
     info += `</div>`;
@@ -268,7 +273,8 @@
       if(c.minibus) covoit += `<div class="k">🚐</div><div>${esc(c.minibus)}</div>`;
       covoit += `</div>`;
     }
-    const extra = d.home ? `<div class="current">🥤 Pensez à ramener à boire et/ou un goûter.</div>` : "";
+    const note = noteOf(d);
+    const extra = note ? `<div class="current">${d.home?"🥤":"ℹ️"} ${esc(note)}</div>` : "";
 
     let html = `<section class="card">
       <h2>Convocation${d.team ? " · "+esc(d.team) : ""}</h2>

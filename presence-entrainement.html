@@ -477,6 +477,18 @@
   .mini { width: auto; min-width: 26px; padding: 0 6px; font-family: inherit; }
   .mini-row { display: inline-flex; gap: 4px; }
   .card > h3 .mini { font-size: 12px; letter-spacing: 0; text-transform: none; }
+  .md-edit { float: right; color: var(--accent); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 600; text-decoration: underline; }
+  .txt-opt { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .txt-opt .txt-head { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .txt-opt .txt-head input { flex: 1; }
+  .txt-opt input, .txt-opt textarea, #textsBox .form-field input, #textsBox .form-field textarea {
+    background: var(--panel-2); border: 1px solid var(--edge); color: var(--text); border-radius: 8px; padding: 8px 10px;
+    font-size: 13.5px; font-family: inherit; width: 100%; user-select: text; }
+  .txt-opt textarea, #textsBox textarea { min-height: 54px; resize: vertical; line-height: 1.4; }
+  .txt-opt input:focus, .txt-opt textarea:focus { outline: none; border-color: var(--accent); }
+  .txt-opt .txt-del { flex-shrink: 0; color: var(--muted); cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .txt-opt .txt-del:hover { color: var(--danger); background: #ffffff10; }
+  .txt-preview { white-space: pre-wrap; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px dashed var(--edge); border-radius: 8px; padding: 8px 10px; max-height: 200px; overflow-y: auto; }
   select.pick {
     width: 100%; min-width: 0; background: var(--panel-2); border: 1px solid var(--edge); color: var(--text);
     border-radius: 8px; padding: 8px 28px 8px 10px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
@@ -761,12 +773,8 @@
         <select id="mdCovoitVenue"></select>
       </div>
       <div class="md-field md-away-only">
-        <label for="mdMinibus">Minibus</label>
-        <select id="mdMinibus">
-          <option value="none">Aucun minibus</option>
-          <option value="one">Un minibus</option>
-          <option value="many">Deux mini bus</option>
-        </select>
+        <label for="mdMinibus">Minibus <a class="md-edit" id="mdEditTexts" title="Modifier les options et les textes">✎ textes</a></label>
+        <select id="mdMinibus"></select>
       </div>
       <div class="md-online" id="mdOnline"></div>
     </div>
@@ -865,7 +873,7 @@
 <!-- Modale réglages en ligne -->
 <div class="modal-backdrop" id="onlineBackdrop">
   <div class="modal modal-wide">
-    <h2>⚙ Réglages en ligne</h2>
+    <h2>⚙ Réglages</h2>
     <label class="md-field" style="display:block;margin-bottom:6px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700">Vous avez reçu une invitation d'un coach ?</span></label>
     <div class="invite-box">
       <input type="text" id="olInvite" placeholder="Collez ici le message ou le code PH1:…" autocomplete="off" spellcheck="false">
@@ -911,6 +919,11 @@
     <details class="sect" id="sectBackup">
       <summary>4 · Sauvegardes en ligne</summary>
       <div id="backupBox"></div>
+    </details>
+
+    <details class="sect" id="sectTexts">
+      <summary>5 · Textes de la convocation</summary>
+      <div id="textsBox"></div>
     </details>
 
     <div class="modal-actions"><button class="hbtn" id="olClose">Fermer</button></div>
@@ -1624,7 +1637,9 @@
     $("#mdTimeMeet").value = s && s.timeMeet ? s.timeMeet : "";
     $("#mdAddress").value = s && s.awayAddress ? s.awayAddress : "";
     $("#mdTimeCovoit").value = s && s.timeCovoit ? s.timeCovoit : "";
-    $("#mdMinibus").value = s && s.minibus ? s.minibus : "none";
+    const mb=$("#mdMinibus"); mb.innerHTML="";
+    texts.minibus.forEach(o=>{ const op=document.createElement("option"); op.value=o.id; op.textContent=o.label||"(sans nom)"; mb.appendChild(op); });
+    const cur=minibusOpt(s||{}); mb.value = cur ? cur.id : "";
     [["#mdVenue","venueId","— Choisir une salle —"],["#mdCovoitVenue","covoitVenueId","— Choisir un lieu —"]].forEach(([sid,field,ph])=>{
       const sel=$(sid); sel.innerHTML="";
       if(!venues.length){ const o=document.createElement("option"); o.value=""; o.textContent="Aucune salle définie (menu)"; sel.appendChild(o); sel.disabled=true; return; }
@@ -1677,11 +1692,7 @@
   $("#relanceBtn").onclick=relance;
 
   const mapLink = adr => "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(adr);
-  function minibusText(s){
-    return s.minibus==="one" ? "Nous disposons d'un seul mini bus."
-      : s.minibus==="many" ? "Nous disposons de deux mini bus. Nous avons besoin d'un chauffeur pour le second mini bus."
-      : "Nous ne disposons pas de mini bus pour ce déplacement.";
-  }
+  function minibusText(s){ const o=minibusOpt(s); return o ? o.text.trim() : ""; }
   // joueurs retenus = statut "called" ou "present" (équipe + renforts de la catégorie)
   function retenusOf(s){ return catPlayers().filter(p=>{ const st=s.marks[p.id]; return st==="called"||st==="present"; }); }
 
@@ -1702,14 +1713,20 @@
         if(!await askConfirm("Publication impossible","La convocation n'a pas pu être publiée en ligne ("+shortErr(e)+").\nPartager quand même sans lien de confirmation ?","Partager", false)) return;
       }
     }
+    shareText(convocText(s, retenus, link), "Convocation");
+  }
+
+
+  // Texte WhatsApp de la convocation (utilisé aussi pour l'aperçu des réglages)
+  function convocText(s, retenus, link){
+    const c=catById(s.catId)||cat(), isHome=s.location!=="away";
     const lines=[];
-    lines.push("CONVOCATION — "+fullTeamName(c, s.teamId));
+    lines.push((texts.title.trim()||"CONVOCATION")+" — "+fullTeamName(c, s.teamId));
     if(s.opponent) lines.push("Contre : "+s.opponent);
     lines.push("Date : "+fmtFR(s.date));
     if(isHome){
       const v = venues.find(x=>x.id===s.venueId);
-      lines.push("Lieu : Domicile"+(v?" — "+v.name:""));
-      if(v && v.address) lines.push("Adresse : "+mapLink(v.address));
+      lines.push("Lieu : Domicile"+(v?" — "+v.name:""));   // à domicile : nom de la salle seulement, sans adresse ni carte
       if(s.timeMeet) lines.push("*Heure du RDV : "+s.timeMeet+"*");
       if(s.timeMatch) lines.push("Heure du match : "+s.timeMatch);
     } else {
@@ -1722,20 +1739,22 @@
         lines.push("", "Covoiturage :");
         if(s.timeCovoit) lines.push("*- Heure de RDV : "+s.timeCovoit+"*");
         if(cv) lines.push("- Lieu : "+cv.name);
-        lines.push("- "+minibusText(s));
+        if(minibusText(s)) lines.push("- "+minibusText(s));
       }
     }
     lines.push("");
     if(retenus.length){ lines.push("Joueurs convoqués :"); retenus.forEach(p=>lines.push("- "+p.name)); }
     else lines.push("(Aucun joueur convoqué pour l'instant)");
-    if(isHome) lines.push("", "Pensez à ramener à boire et/ou un goûter.");
+    const note=(isHome?texts.homeNote:texts.awayNote).trim();
+    if(note) lines.push("", note);
     lines.push("");
     if(link){
-      lines.push("*👉 Merci de confirmer la présence ici :*");
-      if(!isHome) lines.push("(précisez aussi : covoiturage, direct sur place, ou si vous pouvez conduire)");
+      if(texts.confirmLink.trim()) lines.push("*"+texts.confirmLink.trim()+"*");
+      if(!isHome && texts.confirmAway.trim()) lines.push(texts.confirmAway.trim());
       lines.push(link);
-    } else lines.push("Merci de confirmer la présence");
-    shareText(lines.join("\n"), "Convocation");
+    } else if(texts.confirmNoLink.trim()) lines.push(texts.confirmNoLink.trim());
+    while(lines.length && lines[lines.length-1]==="") lines.pop();
+    return lines.join("\n");
   }
 
   // Partage texte : natif (feuille Android, dont WhatsApp) ou repli navigateur
@@ -1809,9 +1828,10 @@
     return {
       v:1, team: fullTeamName(c, s.teamId), opponent: s.opponent||"", date: s.date, home: isHome,
       venue: isHome && v ? v.name : "",
-      address: isHome ? ((v&&v.address)||"") : (s.awayAddress||""),
+      address: isHome ? "" : (s.awayAddress||""),
       timeMatch: s.timeMatch||"", timeMeet: s.timeMeet||"",
       covoit: isHome ? null : { time:s.timeCovoit||"", place: cv?cv.name:"", placeAddress: cv?(cv.address||""):"", minibus: minibusText(s) },
+      homeNote: texts.homeNote.trim(), awayNote: texts.awayNote.trim(),
       players: retenus.map((p,i)=>({ id:p.id, name:names[i] })),
     };
   }
@@ -2518,6 +2538,110 @@
   $("#repPlayerSelect").onclick=e=>e.stopPropagation();
 
   /* ================================================================
+     TEXTES DE LA CONVOCATION (réglages, communs à tout le club)
+     ================================================================ */
+  function defaultTexts(){
+    return {
+      title: "CONVOCATION",
+      minibus: [
+        { id:"none", label:"Aucun minibus", text:"Nous ne disposons pas de mini bus pour ce déplacement." },
+        { id:"one",  label:"Un minibus",    text:"Nous disposons d'un seul mini bus." },
+        { id:"many", label:"Deux mini bus", text:"Nous disposons de deux mini bus. Nous avons besoin d'un chauffeur pour le second mini bus." },
+      ],
+      homeNote: "Pensez à ramener à boire et/ou un goûter.",
+      awayNote: "",
+      confirmLink: "👉 Merci de confirmer la présence ici :",
+      confirmAway: "(précisez aussi : covoiturage, direct sur place, ou si vous pouvez conduire)",
+      confirmNoLink: "Merci de confirmer la présence",
+    };
+  }
+  const TEXT_KEYS=["title","homeNote","awayNote","confirmLink","confirmAway","confirmNoLink"];
+  function cleanTexts(t){
+    const d=defaultTexts(), o={};
+    TEXT_KEYS.forEach(k=>{ o[k] = t && typeof t[k]==="string" ? t[k].slice(0,500) : d[k]; });
+    const mb = t && Array.isArray(t.minibus) ? t.minibus.filter(x=>x && x.id).map(x=>({ id:String(x.id), label:String(x.label||"").slice(0,80), text:String(x.text||"").slice(0,500) })) : [];
+    o.minibus = mb.length ? mb : d.minibus;
+    return o;
+  }
+  let texts = defaultTexts();
+  // option de minibus d'un match (par défaut « none » ; si elle a été supprimée : la première)
+  function minibusOpt(s){ return texts.minibus.find(o=>o.id===((s&&s.minibus)||"none")) || texts.minibus[0] || null; }
+
+  function textsChanged(structural){
+    persist();
+    if(mode==="match") renderMatchDetails();
+    if(structural) renderTextsEditor(); else renderTextsPreview();
+  }
+  function renderTextsEditor(){
+    const box=$("#textsBox"); if(!box) return;
+    const field=(k,label,multi,ph)=>`<div class="form-field"><label for="tx_${k}">${label}</label>${multi
+      ?`<textarea id="tx_${k}" data-k="${k}" maxlength="500" placeholder="${esc(ph||"")}">${esc(texts[k])}</textarea>`
+      :`<input type="text" id="tx_${k}" data-k="${k}" maxlength="500" placeholder="${esc(ph||"")}" value="${esc(texts[k])}">`}</div>`;
+    box.innerHTML=`<p class="help">Ces textes servent au message WhatsApp de convocation et à la page de réponse des parents. Ils sont communs à toutes les catégories et partagés avec les autres coachs de l'espace. Laissez un champ vide pour ne rien afficher.</p>
+      ${field("title","Titre du message",false,"CONVOCATION")}
+      <h3 class="sub-h">Options « Minibus » (matchs à l'extérieur)</h3>
+      <div id="txMinibus"></div>
+      <div class="modal-actions" style="margin-top:4px"><button class="hbtn" id="txAddMb">＋ Ajouter une option</button></div>
+      <h3 class="sub-h">Notes en fin de message</h3>
+      ${field("homeNote","Match à domicile",true,"ex. Pensez à ramener à boire et/ou un goûter.")}
+      ${field("awayNote","Match à l'extérieur",true,"ex. Prévoir un pique-nique.")}
+      <h3 class="sub-h">Demande de confirmation</h3>
+      ${field("confirmLink","Phrase avant le lien (en gras)",false)}
+      ${field("confirmAway","Précision pour les matchs à l'extérieur",false)}
+      ${field("confirmNoLink","Phrase sans lien (confirmation en ligne non configurée)",false)}
+      <h3 class="sub-h">Aperçu <span id="txPrevWhat" style="text-transform:none;letter-spacing:0"></span></h3>
+      <div class="txt-preview" id="txPreview"></div>
+      <div class="modal-actions"><button class="hbtn" id="txReset" style="color:var(--danger)">↺ Rétablir les textes par défaut</button></div>`;
+
+    const mbBox=$("#txMinibus");
+    texts.minibus.forEach(o=>{
+      const n=eventsByMode.match.filter(e=>(e.minibus||"none")===o.id).length;
+      const el=document.createElement("div"); el.className="txt-opt";
+      el.innerHTML=`<div class="txt-head"><input type="text" class="tx-lbl" maxlength="80" placeholder="Nom dans la liste" value="${esc(o.label)}">
+          ${texts.minibus.length>1?'<span class="txt-del" title="Supprimer cette option">✕</span>':""}</div>
+        <textarea class="tx-txt" maxlength="500" placeholder="Phrase dans le message (vide = rien)">${esc(o.text)}</textarea>
+        ${n?`<div class="help" style="margin:4px 0 0">Utilisée par ${n} match${n>1?"s":""}.</div>`:""}`;
+      el.querySelector(".tx-lbl").oninput=e=>{ o.label=e.target.value; textsChanged(false); };
+      el.querySelector(".tx-txt").oninput=e=>{ o.text=e.target.value; textsChanged(false); };
+      const del=el.querySelector(".txt-del");
+      if(del) del.onclick=async()=>{
+        if(n && !await askConfirm("Supprimer l'option", `L'option « ${o.label} » est utilisée par ${n} match${n>1?"s":""}. Ils passeront sur « ${texts.minibus.find(x=>x!==o).label} ».`, "Supprimer")) return;
+        texts.minibus=texts.minibus.filter(x=>x!==o);
+        const fb=texts.minibus[0].id;
+        eventsByMode.match.forEach(e=>{ if((e.minibus||"none")===o.id) e.minibus=fb; });
+        textsChanged(true);
+      };
+      mbBox.appendChild(el);
+    });
+    box.querySelectorAll("[data-k]").forEach(i=>{ i.oninput=()=>{ texts[i.dataset.k]=i.value; textsChanged(false); }; });
+    $("#txAddMb").onclick=()=>{ texts.minibus.push({ id:uid("mb"), label:"Nouvelle option", text:"" }); textsChanged(true);
+      const l=box.querySelectorAll(".tx-lbl"); const last=l[l.length-1]; if(last){ last.focus(); last.select(); } };
+    $("#txReset").onclick=async()=>{
+      if(!await askConfirm("Textes par défaut","Remettre tous les textes et les options du minibus par défaut ?","Rétablir")) return;
+      const ids=new Set(defaultTexts().minibus.map(o=>o.id));
+      texts=defaultTexts();
+      eventsByMode.match.forEach(e=>{ if(e.minibus && !ids.has(e.minibus)) e.minibus="none"; });
+      textsChanged(true);
+    };
+    renderTextsPreview();
+  }
+  function renderTextsPreview(){
+    const el=$("#txPreview"); if(!el) return;
+    // le match sélectionné s'il y en a un, sinon un exemple à l'extérieur
+    const c=cat(), s=(evMode()==="match" && current()) || null;
+    const ex = s || { catId:c.id, teamId:c.teams[0].id, date:todayISO(), location:"away", opponent:"Adversaire", timeMatch:"14:00", timeMeet:"13:15", timeCovoit:"12:30", minibus:texts.minibus[0].id, marks:{} };
+    const ret = s ? retenusOf(s) : c.players.slice(0,2);
+    $("#txPrevWhat").textContent = s ? "(match sélectionné)" : "(exemple de match à l'extérieur)";
+    el.textContent = convocText(ex, ret.length?ret:[{ name:"Prénom Nom" }], onlineReady() ? online.page+"?c=…" : "");
+  }
+  $("#mdEditTexts").onclick=()=>{
+    openOnline();
+    ["sectServer","sectAccount","sectSpace","sectBackup"].forEach(id=>{ $("#"+id).open=false; });
+    $("#sectTexts").open=true;
+    setTimeout(()=>$("#sectTexts").scrollIntoView({ block:"start", behavior:"smooth" }),50);
+  };
+
+  /* ================================================================
      MIGRATION v2 (« équipes ») → v3 (catégories + équipes)
      Identifiants déterministes : deux téléphones qui migrent les mêmes
      données obtiennent exactement les mêmes objets (synchro sans doublon).
@@ -2606,14 +2730,15 @@
       currentIdByMode:{ training:(d.currentIdByMode&&d.currentIdByMode.training)||null, match:(d.currentIdByMode&&d.currentIdByMode.match)||null },
       mode: d.mode==="match"||d.mode==="dispo" ? d.mode : "training",
       venues: Array.isArray(d.venues) ? d.venues.map(v=>({ id:String(v.id||uid("v")), name:String(v.name||"Salle"), address:String(v.address||"") })) : [],
-      online: Object.assign({}, online) };
+      online: Object.assign({}, online),
+      texts: d.texts && typeof d.texts==="object" ? cleanTexts(d.texts) : texts };
     if(d.online && typeof d.online==="object" && (d.online.url||d.online.key||d.online.page)){
       st.online={ url:String(d.online.url||""), key:String(d.online.key||""), page:String(d.online.page||""), dispoPage:String(d.online.dispoPage||"") };
     }
     return st;
   }
   function applyState(st){
-    categories=st.categories; eventsByMode=st.eventsByMode; venues=st.venues; online=st.online;
+    categories=st.categories; eventsByMode=st.eventsByMode; venues=st.venues; online=st.online; texts=st.texts||texts;
     currentCatId=st.currentCatId; currentIdByMode=st.currentIdByMode; mode=st.mode;
     playerFilter=""; dTeamFilter=""; showOthers=false;
   }
@@ -2773,6 +2898,8 @@
       Object.keys(ev.marks||{}).forEach(pid=>{ m["mark:"+ev.id+":"+pid]={ s:ev.marks[pid] }; });
     }));
     if(st.online.page || st.online.dispoPage) m["settings:page"]={ page:st.online.page||"", dispoPage:st.online.dispoPage||"" };
+    const tx=st.texts||texts;
+    if(stable(tx)!==stable(defaultTexts())) m["settings:textes"]=JSON.parse(JSON.stringify(tx));
     return m;
   }
   function parseFlat(m){
@@ -2837,13 +2964,13 @@
     vl.sort((a,b)=>a.o-b.o); vl.forEach(v=>{ delete v.o; });
     const ol=Object.assign({}, online), sp=m["settings:page"];
     if(sp){ if(sp.page) ol.page=String(sp.page); if(sp.dispoPage) ol.dispoPage=String(sp.dispoPage); }
-    return { categories:cats, eventsByMode:ev, venues:vl, online:ol };
+    return { categories:cats, eventsByMode:ev, venues:vl, online:ol, texts: m["settings:textes"] ? cleanTexts(m["settings:textes"]) : defaultTexts() };
   }
   function applyFlat(m){
     const st=parseFlat(m);
     applying=true;
     try{
-      categories=st.categories; eventsByMode=st.eventsByMode; venues=st.venues; online=st.online;
+      categories=st.categories; eventsByMode=st.eventsByMode; venues=st.venues; online=st.online; texts=st.texts;
       if(!catById(currentCatId)) currentCatId=categories[0].id;
       renderAll();
     }finally{ applying=false; }
@@ -3036,7 +3163,7 @@
     $("#sectServer").open = !serverReady();
     $("#onlineBackdrop").classList.add("show");
     membresCache=null; snapsCache=null;
-    renderCloudUI();
+    renderCloudUI(); renderTextsEditor();
     if(cloudActive()){ loadMembres(); loadSnaps(); syncNow(); }
   }
   function closeOnline(){ $("#onlineBackdrop").classList.remove("show"); }
@@ -3263,7 +3390,7 @@
 
   /* ---------- SAUVEGARDE LOCALE / FICHIERS ---------- */
   const KEY="presencehand_v1";
-  function currentData(){ return { v:3, app:"presencehand", categories, currentCatId, eventsByMode, currentIdByMode, mode, venues, online }; }
+  function currentData(){ return { v:3, app:"presencehand", categories, currentCatId, eventsByMode, currentIdByMode, mode, venues, online, texts }; }
   function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(currentData())); }catch(e){} scheduleSync(); }
   function sharedWarning(){ return cloudActive() ? "\n\n⚠ Ce téléphone est relié à l'espace partagé « "+cloud.espace.name+" » : cela remplacera aussi les données des autres coachs." : ""; }
 
