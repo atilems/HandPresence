@@ -553,6 +553,28 @@
   .online .warn { color: var(--maybe); font-weight: 600; }
   .match-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #1c2b3a; }
   .match-row:last-child { border-bottom: none; }
+  /* vue mois des matchs (Disponibilités) */
+  .dview-sw { display: inline-flex; border: 1px solid var(--edge); border-radius: 7px; overflow: hidden; }
+  .dview-sw button { background: var(--panel-2); border: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 0 9px; height: 26px; cursor: pointer; }
+  .dview-sw button.on { background: var(--accent); color: #06222b; }
+  .dcal { padding: 8px 10px 4px; }
+  .dcal-h { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
+  .dcal-h .t { font-weight: 800; font-size: 15px; text-transform: capitalize; }
+  .dcal-h button { background: none; border: 1px solid var(--edge); color: var(--muted); border-radius: 7px; width: 30px; height: 28px; font-size: 16px; cursor: pointer; }
+  .dcal-h button:hover { color: var(--accent); border-color: var(--accent); }
+  .dcal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dcal-wd { text-align: center; font-size: 10.5px; color: var(--muted); font-weight: 700; }
+  .dcal-d { min-height: 44px; border-radius: 9px; background: var(--panel-2); border: 1px solid transparent; padding: 4px 0 3px; text-align: center; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .dcal-d.out { opacity: .3; }
+  .dcal-d.today { border-color: var(--accent); }
+  .dcal-d.sel { background: var(--accent); color: #06222b; }
+  .dcal-d.has { font-weight: 800; }
+  .dcal-dots { display: flex; gap: 3px; justify-content: center; margin-top: 5px; min-height: 7px; }
+  .dcal-dots i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+  .dcal-d.sel .dcal-dots i { box-shadow: 0 0 0 1.5px #06222b; }
+  .dcal-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin: 8px 2px 2px; }
+  .dcal-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .dcal-day { font-size: 11.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; padding: 10px 12px 4px; border-top: 1px solid #1c2b3a; margin-top: 6px; }
   .match-row.past { opacity: .5; }
   .mdate { width: 54px; flex-shrink: 0; text-align: center; background: var(--panel-2); border: 1px solid var(--edge); border-radius: 8px; padding: 4px 0; line-height: 1.15; }
   .mdate .d { font-size: 16px; font-weight: 800; }
@@ -815,6 +837,7 @@
       <div class="card">
         <h3><span>Matchs <span id="dMatchCount"></span></span>
           <span class="mini-row">
+            <span class="dview-sw" id="dViewSw"><button data-v="list" title="Affichage en liste">☰ Liste</button><button data-v="month" title="Affichage par mois">📆 Mois</button></span>
             <button class="mini" id="dGen" title="Générer une série de dates">📅 Série</button>
             <button class="mini" id="dAdd" title="Ajouter un match">+</button>
           </span>
@@ -1085,6 +1108,9 @@
   let showOthers = false;     // feuille d'appel : afficher les autres joueurs de la catégorie
   let playerFilter = "";      // "" | teamId | "_none"
   let dTeamFilter = "";       // vue disponibilités : "" | teamId
+  let dView = (()=>{ try{ return localStorage.getItem("gestteam_dview")==="month" ? "month" : "list"; }catch(_){ return "list"; } })();
+  let dMonth = "";            // "AAAA-MM" affiché en vue mois
+  let dDay = "";              // jour sélectionné en vue mois
 
   function cat(){ return categories.find(c=>c.id===currentCatId) || categories[0] || null; }
   function catById(id){ return categories.find(c=>c.id===id) || null; }
@@ -2017,10 +2043,7 @@
     const list=$("#dMatchList"), td=todayISO();
     const all=catMatches(c).filter(mFilter);
     $("#dMatchCount").textContent = all.length ? `(${all.length})` : "";
-    if(!all.length) list.innerHTML='<div class="empty-note">Aucun match. Ajoutez-en un (+) ou générez une série de dates (📅).</div>';
-    else {
-      list.innerHTML="";
-      all.forEach(m=>{
+    const mkRow=m=>{
         const [,mo,d]=m.date.split("-");
         const yes=countAvail(c,rm,m), maybe=countSt(c,rm,m,"maybe"), no=countSt(c,rm,m,"no");
         const tm = c.teams.length>1 && teamOf(c,m.teamId) ? `<span class="mt">${esc(teamOf(c,m.teamId).name)}</span>` : "";
@@ -2033,9 +2056,15 @@
         row.querySelector(".conv").onclick=()=>{ currentIdByMode.match=m.id; switchMode("match"); };
         row.querySelector(".edit").onclick=()=>openMatchModal(m);
         row.querySelector(".del").onclick=()=>delEvent("match", m.id);
-        list.appendChild(row);
-      });
-    }
+        return row;
+    };
+    $("#dViewSw").querySelectorAll("button").forEach(b=>{
+      b.classList.toggle("on", b.dataset.v===dView);
+      b.onclick=()=>{ dView=b.dataset.v; try{ localStorage.setItem("gestteam_dview", dView); }catch(_){} renderDispo(); };
+    });
+    if(dView==="month") renderDispoMonth(c, all, td, mkRow, list);
+    else if(!all.length) list.innerHTML='<div class="empty-note">Aucun match. Ajoutez-en un (+) ou générez une série de dates (📅).</div>';
+    else { list.innerHTML=""; all.forEach(m=>list.appendChild(mkRow(m))); }
 
     // grille
     const box=$("#dGrid");
@@ -2068,6 +2097,33 @@
     box.innerHTML=h;
   }
 
+  const TEAM_COLORS=["#E76F51","#F4A261","#E9C46A","#2A9D8F","#B48EF0","#56CFE1"];
+  function teamColor(c, teamId){ if(c.teams.length<=1) return "var(--accent)"; const i=c.teams.findIndex(t=>t.id===teamId); return i<0 ? "var(--muted)" : TEAM_COLORS[i%TEAM_COLORS.length]; }
+  function renderDispoMonth(c, all, td, mkRow, list){
+    const byDay={}; all.forEach(m=>{ (byDay[m.date]=byDay[m.date]||[]).push(m); });
+    if(!dMonth){ const nx=all.find(m=>m.date>=td); dMonth=(nx?nx.date:td).slice(0,7); if(!dDay) dDay = nx ? nx.date : td; }
+    const [Y,M]=dMonth.split("-").map(Number);
+    const first=new Date(Y,M-1,1), start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
+    const last=new Date(Y,M,0), end=new Date(last); end.setDate(last.getDate()+(7-((last.getDay()+6)%7)-1));
+    const title=first.toLocaleDateString("fr-FR",{ month:"long", year:"numeric" });
+    let h=`<div class="dcal"><div class="dcal-h"><button data-nav="-1" title="Mois précédent">‹</button><span class="t">${title}</span><button data-nav="1" title="Mois suivant">›</button></div><div class="dcal-g">`;
+    h+=["L","M","M","J","V","S","D"].map(x=>`<div class="dcal-wd">${x}</div>`).join("");
+    for(const d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+      const iso=isoOf(d), ms=byDay[iso]||[];
+      const cls=["dcal-d", d.getMonth()!==M-1?"out":"", iso===td?"today":"", iso===dDay?"sel":"", ms.length?"has":""].filter(Boolean).join(" ");
+      h+=`<div class="${cls}" data-d="${iso}">${d.getDate()}<div class="dcal-dots">${ms.slice(0,4).map(m=>`<i style="background:${teamColor(c,m.teamId)}"></i>`).join("")}</div></div>`;
+    }
+    h+=`</div>`;
+    if(c.teams.length>1) h+=`<div class="dcal-leg">${c.teams.map(t=>`<span><i style="background:${teamColor(c,t.id)}"></i>${esc(t.name)}</span>`).join("")}</div>`;
+    h+=`</div>`;
+    const dm=byDay[dDay]||[];
+    if(dDay) h+=`<div class="dcal-day">${new Date(dDay+"T12:00:00").toLocaleDateString("fr-FR",{ weekday:"long", day:"numeric", month:"long" })}</div>`;
+    list.innerHTML=h;
+    if(dDay && !dm.length){ const e=document.createElement("div"); e.className="empty-note"; e.textContent="Aucun match ce jour-là."; list.appendChild(e); }
+    dm.forEach(m=>list.appendChild(mkRow(m)));
+    list.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{ const n=new Date(Y,M-1+(+b.dataset.nav),1); dMonth=isoOf(n).slice(0,7); dDay=""; renderDispo(); });
+    list.querySelectorAll(".dcal-d").forEach(el=>el.onclick=()=>{ dDay=el.dataset.d; if(dDay.slice(0,7)!==dMonth) dMonth=dDay.slice(0,7); renderDispo(); });
+  }
   function renderDispoOnline(c){
     const el=$("#dOnline");
     if(!dispoReady()){ el.innerHTML='🌐 Lien joueurs non configuré · <a id="dCfg">configurer le serveur</a>'; $("#dCfg").onclick=openOnline; return; }
