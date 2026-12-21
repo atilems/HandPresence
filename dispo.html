@@ -174,10 +174,6 @@
     try{
       conv = await rpc("get_dispos", { p_id: did });
       if(!conv){ showError("Ce calendrier n'existe plus (saison terminée ou supprimé par le coach)."); return; }
-      if(!selected){
-        const ids=(conv.data.players||[]).map(p=>p.id);
-        selected = rememberedIds().find(id=>ids.includes(id)) || "";
-      }
       loadPicks(); render();
     }catch(e){
       const m=(e&&e.message)||String(e);
