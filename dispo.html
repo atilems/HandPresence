@@ -195,7 +195,7 @@
     let html=`<section class="card">
       <h2>Disponibilités${d.team?" · "+esc(d.team):""}</h2>
       <div class="title">Prochains matchs</div>
-      <div class="sub">${up.length?up.length+" match"+(up.length>1?"s":"")+" à venir":"Aucun match à venir pour l'instant."}</div>
+      ${up.length?"":`<div class="sub">Aucun match à venir pour l'instant.</div>`}
       ${up.length?`<div class="msg info" style="margin-top:12px">✅ Par défaut, vous êtes compté <b style="color:var(--text)">disponible</b> à tous les matchs. Indiquez seulement ceux où vous êtes absent ou pas sûr.</div>`:""}
     </section>`;
     if(flash) html+=`<div class="msg ${flash.type}">${esc(flash.text)}</div>`;
@@ -216,14 +216,12 @@
         if(!mine.length) html+=`<div class="msg info" style="margin-top:12px">Aucun match à venir pour l'équipe de ce joueur.</div>`;
         mine.forEach(m=>{
           const dt=new Date(m.date+"T12:00:00");
-          const n=eligibleOf(m).filter(p=>effOf(p.id,m.id)==="yes").length;
           const s=pickOf(m.id);
           html+=`<div class="match">
             <div class="mhead">
               <div class="mdate"><div class="w">${WD[dt.getDay()]}</div><div class="d">${dt.getDate()}</div><div class="mo">${MOIS[dt.getMonth()]}</div></div>
               <div class="minfo"><div class="o">${m.opponent?"Contre "+esc(m.opponent):"Match"}</div>
-                <div class="s">${teamTag(m)?`<b style="color:var(--accent)">${esc(teamTag(m))}</b> · `:""}${m.home?"🏠 Domicile":"🚌 Extérieur"}${m.time?" · "+esc(m.time):""}</div>
-                <div class="c">${n} joueur${n>1?"s":""} dispo${n>1?"s":""}</div></div>
+                <div class="s">${teamTag(m)?`<b style="color:var(--accent)">${esc(teamTag(m))}</b> · `:""}${m.home?"🏠 Domicile":"🚌 Extérieur"}${m.time?" · "+esc(m.time):""}</div></div>
             </div>
             <div class="tri">
               <button class="yes${s==="yes"?" on":""}" data-m="${esc(m.id)}" data-s="yes">✅ Dispo</button>
@@ -235,26 +233,6 @@
         html+=`<label class="fl" for="cmt">Commentaire pour le coach (facultatif)</label>
           <input type="text" id="cmt" maxlength="300" placeholder="Ex. : en vacances du 20 au 27" value="${esc(comment)}">`;
       }
-      html+=`</section>`;
-    }
-
-    // récapitulatif par match
-    if(up.length){
-      html+=`<section class="card"><h2>Qui est dispo ?</h2>`;
-      up.forEach(m=>{
-        const dt=new Date(m.date+"T12:00:00");
-        const by={ yes:[], maybe:[], no:[], wait:[] };
-        eligibleOf(m).forEach(p=>{ const s=statusOf(p.id,m.id); (s ? by[s] : by.wait).push(p); });
-        const chips=(arr,cls)=>arr.length?`<div class="chips">${arr.map(p=>`<span class="chip ${cls}">${esc(p.name)}</span>`).join("")}</div>`:"";
-        html+=`<details class="sum">
-          <summary>${WD[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}${teamTag(m)?" · "+esc(teamTag(m)):""}${m.opponent?" · "+esc(m.opponent):""}
-            <span class="n">✅ ${by.yes.length+by.wait.length}${by.maybe.length?` <small>+${by.maybe.length} ?</small>`:""}</span></summary>
-          ${(by.yes.length+by.wait.length)?`<div class="lbl">✅ Dispos</div>${chips(by.yes.concat(by.wait),"yes")}`:""}
-          ${by.maybe.length?`<div class="lbl">🤔 Peut-être</div>${chips(by.maybe,"maybe")}`:""}
-          ${by.no.length?`<div class="lbl">✖ Pas dispos</div>${chips(by.no,"no")}`:""}
-          ${by.wait.length?`<div class="lbl">dont ${by.wait.length} dispo${by.wait.length>1?"s":""} par défaut (sans réponse)</div>`:""}
-        </details>`;
-      });
       html+=`</section>`;
     }
 
