@@ -574,6 +574,21 @@
   .dcal-d.sel .dcal-dots i { box-shadow: 0 0 0 1.5px #06222b; }
   .dcal-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin: 8px 2px 2px; }
   .dcal-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .dcard { background: var(--panel-2); border: 1px solid var(--edge); border-radius: 12px; padding: 12px; margin: 8px 12px; }
+  .dcard.past { opacity: .6; }
+  .dcard-h { display: flex; align-items: center; gap: 12px; }
+  .dcard-time { font-weight: 800; font-size: 14px; color: var(--accent); min-width: 46px; }
+  .dcard-o { font-weight: 700; font-size: 15px; }
+  .dcard-o .tchip { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+  .dcard-s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .dcard-bar { display: flex; height: 8px; border-radius: 5px; overflow: hidden; margin: 10px 0 5px; background: var(--edge); }
+  .dcard-bar div { height: 100%; }
+  .dcard-l { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; }
+  .dcard-btns { display: flex; gap: 6px; margin-top: 10px; }
+  .dcard-btns button { flex: 1; background: var(--panel); border: 1px solid var(--edge); color: var(--text); border-radius: 8px; padding: 8px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .dcard-btns button:hover { border-color: var(--accent); }
+  .dcard-btns button.del { flex: 0 0 auto; color: var(--muted); }
+  .dcard-btns button.del:hover { color: var(--danger); border-color: var(--danger); }
   .dcal-day { font-size: 11.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; padding: 10px 12px 4px; border-top: 1px solid #1c2b3a; margin-top: 6px; }
   .match-row.past { opacity: .5; }
   .mdate { width: 54px; flex-shrink: 0; text-align: center; background: var(--panel-2); border: 1px solid var(--edge); border-radius: 8px; padding: 4px 0; line-height: 1.15; }
@@ -2120,7 +2135,26 @@
     if(dDay) h+=`<div class="dcal-day">${new Date(dDay+"T12:00:00").toLocaleDateString("fr-FR",{ weekday:"long", day:"numeric", month:"long" })}</div>`;
     list.innerHTML=h;
     if(dDay && !dm.length){ const e=document.createElement("div"); e.className="empty-note"; e.textContent="Aucun match ce jour-là."; list.appendChild(e); }
-    dm.forEach(m=>list.appendChild(mkRow(m)));
+    const rm=dRespMap(c);
+    dm.forEach(m=>{
+      const tot=eligible(c,m).length, y=countAvail(c,rm,m), q=countSt(c,rm,m,"maybe"), n=countSt(c,rm,m,"no");
+      const pc=v=>tot? (100*v/tot).toFixed(1)+"%" : "0";
+      const tn = c.teams.length>1 && teamOf(c,m.teamId) ? teamOf(c,m.teamId).name : "";
+      const col=teamColor(c,m.teamId);
+      const away=m.location==="away";
+      const rdv = away ? (m.timeCovoit?" · départ "+esc(m.timeCovoit):"") : (m.timeMeet?" · RDV "+esc(m.timeMeet):"");
+      const el=document.createElement("div"); el.className="dcard"+(m.date<td?" past":"");
+      el.innerHTML=`<div class="dcard-h"><span class="dcard-time">${esc(m.timeMatch||"—")}</span>
+          <div style="min-width:0"><div class="dcard-o">${m.opponent?"Contre "+esc(m.opponent):"Adversaire à préciser"}${tn?`<span class="tchip" style="color:${col};background:color-mix(in srgb, ${col} 20%, transparent)">${esc(tn)}</span>`:""}</div>
+          <div class="dcard-s">${away?"🚌 Extérieur":"🏠 Domicile"}${rdv}${m.date<td?" · passé":""}</div></div></div>
+        <div class="dcard-bar"><div style="width:${pc(y)};background:var(--yes)"></div><div style="width:${pc(q)};background:var(--maybe)"></div><div style="width:${pc(n)};background:var(--no)"></div></div>
+        <div class="dcard-l"><span style="color:var(--yes)">● ${y} dispo${y>1?"s":""}</span><span style="color:var(--maybe)">● ${q} peut-être</span><span style="color:var(--no)">● ${n} absent${n>1?"s":""}</span></div>
+        <div class="dcard-btns"><button class="conv">📣 Convocation</button><button class="edit">✎ Modifier</button><button class="del" title="Supprimer">✕</button></div>`;
+      el.querySelector(".conv").onclick=()=>{ currentIdByMode.match=m.id; switchMode("match"); };
+      el.querySelector(".edit").onclick=()=>openMatchModal(m);
+      el.querySelector(".del").onclick=()=>delEvent("match", m.id);
+      list.appendChild(el);
+    });
     list.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{ const n=new Date(Y,M-1+(+b.dataset.nav),1); dMonth=isoOf(n).slice(0,7); dDay=""; renderDispo(); });
     list.querySelectorAll(".dcal-d").forEach(el=>el.onclick=()=>{ dDay=el.dataset.d; if(dDay.slice(0,7)!==dMonth) dMonth=dDay.slice(0,7); renderDispo(); });
   }
